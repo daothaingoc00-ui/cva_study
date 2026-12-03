@@ -21,7 +21,7 @@ module.exports = async (req, res) => {
   const generationConfig = hasImage
     ? {
         temperature: 0.1,
-        maxOutputTokens: 8192,
+        maxOutputTokens: 4096,
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'ARRAY',
@@ -35,48 +35,54 @@ module.exports = async (req, res) => {
           }
         }
       }
-    : { temperature: 0.4, maxOutputTokens: 4096 };
+    : { temperature: 0.3, maxOutputTokens: 2048 };
 
-  // Automatic model failover for temporary capacity/rate-limit incidents.
-  // A failed model is never exposed to the student as a manual troubleshooting task.
-  const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+  // Low-latency model first for text; stronger multimodal model first for images.
+  // Move to the next model immediately on temporary capacity/rate-limit errors.
+  const models = hasImage
+    ? ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash-lite']
+    : ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.7-flash'];
   let lastStatus = 502;
   let lastDetail = 'Gemini API request failed';
   for (const model of models) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 18000);
+      let upstream;
       try {
-        const upstream = await fetch(
+        upstream = await fetch(
           'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
           {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-            body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig })
+            body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
+            signal: controller.signal
           }
         );
-        const payload = await upstream.json().catch(() => ({}));
-        if (upstream.ok) {
-          const output = payload.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('\n').trim() || '';
-          if (output) return res.status(200).json({ text: output, model });
-          lastStatus = 502;
-          lastDetail = 'Gemini returned an empty response';
-          break;
-        }
-        lastStatus = upstream.status;
-        lastDetail = payload.error?.message || 'Gemini API request failed';
-        // Fail over only for temporary overload, quota, and server errors.
-        if (![408, 429, 500, 502, 503, 504].includes(upstream.status)) {
-          return res.status(502).json({ error: 'gemini_upstream_error', detail: lastDetail, upstream_status: upstream.status });
-        }
-      } catch (error) {
-        lastStatus = 502;
-        lastDetail = error.message || 'Network error';
+      } finally {
+        clearTimeout(timer);
       }
-      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 900));
+      const payload = await upstream.json().catch(() => ({}));
+      if (upstream.ok) {
+        const output = payload.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('\\n').trim() || '';
+        if (output) return res.status(200).json({ text: output, model });
+        lastStatus = 502;
+        lastDetail = 'Gemini returned an empty response';
+        continue;
+      }
+      lastStatus = upstream.status;
+      lastDetail = payload.error?.message || 'Gemini API request failed';
+      if (![408, 429, 500, 502, 503, 504].includes(upstream.status)) {
+        return res.status(502).json({ error: 'gemini_upstream_error', detail: lastDetail, upstream_status: upstream.status });
+      }
+    } catch (error) {
+      lastStatus = error.name === 'AbortError' ? 504 : 502;
+      lastDetail = error.name === 'AbortError' ? 'AI model timed out after 18 seconds' : (error.message || 'Network error');
     }
   }
   return res.status(503).json({
     error: 'ai_temporarily_unavailable',
-    detail: 'Các mô hình AI đang bận. Hệ thống đã tự thử nhiều mô hình dự phòng nhưng chưa nhận được phản hồi. Vui lòng thử lại sau ít phút.',
+    detail: 'Hệ thống đã tự chuyển qua các mô hình dự phòng nhưng chưa nhận được phản hồi. Vui lòng thử lại sau ít phút.',
     upstream_status: lastStatus,
     upstream_detail: lastDetail
   });
