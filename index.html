@@ -37,7 +37,7 @@ const save=()=>{try{localStorage.setItem('cva',JSON.stringify(D))}catch(e){toast
 const toast=m=>{const t=$('#toast');if(window.aiE&&/AI chưa khả dụng|Không đọc được ảnh/.test(m))m+=' ('+window.aiE+')';t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200)};
 const N={dash:['Tổng quan','Dashboard'],tt:['Thời khóa biểu','Timetable'],tests:['Lịch kiểm tra','Tests'],hw:['Bài tập','Homework'],docs:['Tài liệu','Documents'],ai:['Trợ lý AI','AI Assistant'],fc:['Flashcard','Flashcards'],quiz:['Trắc nghiệm','Quiz'],map:['Mindmap','Mindmap'],plan:['Kế hoạch ôn tập','Study plan'],teacher:['Giáo viên','Teacher']};
 const L=k=>N[k][D.lang==='vi'?0:1],ld=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),today=()=>ld(new Date()),days=['T2','T3','T4','T5','T6','T7'];
-let cur='dash',deckId=null,card=0,flip=false,Q=null;
+let cur='dash',deckId=null,card=0,flip=false,Q=null,ttEditId=null;
 function go(v){if(!D.user){authView();return}document.body.classList.remove('out');cur=v;$('#role').value=D.role;$('#role').disabled=true;$('#hi').textContent='CVA STUDY'+(D.name?' · '+D.name:'');
 $('#nav').innerHTML='<h1>CVA STUDY</h1>'+Object.keys(N).filter(k=>k!=='teacher'||D.role==='teacher').map(k=>`<a class="${k===v?'on':''}" onclick="go('${k}')">${L(k)}</a>`).join('');
 $('#v').innerHTML=`<h2 style="margin-top:0;color:var(--p)">${L(v)}</h2>`+V[v]();if(v==='map')drawMap();tr($('#v'));tr($('header'))}
@@ -49,7 +49,7 @@ return `<div class="c"><h3>Xin chào!</h3><div class="r"><input id="nm" placehol
 <div class="c"><h3>Kiểm tra sắp tới</h3>${ts.map(x=>`<div class="li"><span>${E(x.s)}</span><span class="t">${dueDays(x.date)} ngày</span></div>`).join('')||'<span class="mu">Chưa có lịch.</span>'}</div>
 <div class="c"><h3>Bài tập chưa nộp</h3>${hw.map(h=>`<div class="li"><span>${E(h.t)}</span><span class="mu">${h.due}</span></div>`).join('')||'<span class="mu">Không có.</span>'}</div>
 <div class="c"><h3>Ôn tập flashcard</h3><p><b style="font-size:28px;color:var(--p)">${due}</b> thẻ đến hạn</p><button class="s" onclick="go('fc')">Ôn ngay</button> <button class="s" onclick="go('ai')">Trợ lý AI</button></div></div>`},
-tt(){let r=[1,2,3,4,5,6,7,8,9,10].map(p=>`<tr><th>${p}</th>${days.map((_,d)=>{const x=D.tt.find(x=>x.d==d&&x.p==p);return `<td>${x?`<b>${E(x.s)}</b><br><span class="mu">${E(x.r)}</span> <a onclick="del('tt','${x.id}')">✕</a>`:''}</td>`}).join('')}</tr>`).join('');
+tt(){let r=[1,2,3,4,5,6,7,8,9,10].map(p=>`<tr><th>${p}</th>${days.map((_,d)=>{const x=D.tt.find(x=>x.d==d&&x.p==p);return `<td>${x?`<b>${E(x.s)}</b><br><span class="mu">${E(x.r)}</span> <a onclick="editTT('${x.id}')">Sửa</a> · <a onclick="del('tt','${x.id}')">✕</a>`:''}</td>`}).join('')}</tr>`).join('');
 return `<div class="c"><h3>Ảnh thời khóa biểu</h3>${D.ttImg?`<img src="${D.ttImg}" style="max-width:100%;border-radius:10px"><div class="r"><button class="b" onclick="readTT()">✨ AI đọc ảnh và điền bảng</button><button onclick="D.ttImg='';save();go('tt')">Xóa ảnh</button></div>`:''}<div class="r"><input type="file" accept="image/*" onchange="upTT(this.files[0])"></div></div><div class="c"><div class="r"><select id="d">${days.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select><input id="p" type="number" min="1" max="10" placeholder="Tiết"><input id="s" placeholder="Môn"><input id="rm" placeholder="Phòng"><button class="b" onclick="addTT()">Thêm tiết</button></div></div><div class="c" style="overflow:auto"><table><tr><th></th>${days.map(x=>`<th>${x}</th>`).join('')}</tr>${r}</table></div>`},
 tests(){return `<div class="c"><div class="r"><input id="s" placeholder="Môn"><input id="dt" type="date"><input id="tp" placeholder="Nội dung"><button class="b" onclick="add('tests',{s:$('#s').value,date:$('#dt').value,tp:$('#tp').value})">Thêm</button></div></div><div class="c">${[...D.tests].sort((a,b)=>a.date>b.date?1:-1).map(x=>`<div class="li"><span><b>${E(x.s)}</b> · ${x.date} <span class="mu">${E(x.tp||'')}</span></span><a onclick="del('tests','${x.id}')">✕</a></div>`).join('')||'<span class="mu">Chưa có lịch kiểm tra.</span>'}</div>`},
 hw(){const T=D.role==='teacher';return (T?`<div class="c"><h3>Giao bài mới</h3><div class="r"><input id="t" placeholder="Tiêu đề"><input id="dd" type="date"><input id="rs" type="number" value="1" min="0" style="max-width:90px" title="Số lần nộp lại"><button class="b" onclick="add('hw',{t:$('#t').value,due:$('#dd').value,re:+$('#rs').value,sub:'',n:0,sc:'',cm:''})">Giao</button></div></div>`:'')+`<div class="c"><h3>${T?'Tạo đề bằng AI để giao':'Tự tạo bài luyện tập'}</h3><div class="r"><input id="ot" placeholder="Chủ đề (vd: Hàm số bậc hai)"></div><textarea id="oc" style="min-height:70px" placeholder="Dán nội dung bài học để tạo câu hỏi không cần AI. Hoặc tự soạn, mỗi dòng một câu: Câu hỏi | A | B | C | D | đáp án đúng (trắc nghiệm); Câu hỏi => đáp án (điền khuyết); chỉ câu hỏi (tự luận)"></textarea><div class="r"><button class="b" onclick="genHW()">✨ Tạo bài</button><button class="s" onclick="manHW()">+ Tự soạn câu hỏi</button></div></div>`+D.hw.map(h=>`<div class="c"><b>${E(h.t)}</b>${h.own?'<span class="t">tự tạo</span>':''} <span class="t">hạn ${h.due}</span>${h.qs?qz(h):h.q?`<pre style="white-space:pre-wrap;font:inherit">${E(h.q)}</pre>`:''}${h.sub?`<span class="t">${h.sc!==''?'Điểm '+h.sc:'Đã nộp'}</span>`:''}
@@ -69,7 +69,20 @@ teacher(){if(D.role!=='teacher')return'<div class="c">Không có quyền truy c�
 const hist=()=>`<div class="c"><h3>Lịch sử</h3>${D.hist.slice(-8).reverse().map(h=>`<div class="li"><span>${E(h.d)} · ${E(h.n)}</span><b>${h.s}/${h.t}</b></div>`).join('')||'<span class="mu">Chưa có.</span>'}</div>`;
 function add(k,o){if(!Object.values(o).slice(0,2).every(v=>v!==''&&v!=null))return toast('Vui lòng điền đủ thông tin');D[k].push({id:uid(),...o});save();go(cur)}
 function del(k,id){D[k]=D[k].filter(x=>x.id!==id);save();go(cur)}
-function addTT(){const o={d:$('#d').value,p:+$('#p').value,s:$('#s').value,r:$('#rm').value};if(!o.s||!o.p)return toast('Nhập tiết và môn');D.tt=D.tt.filter(x=>!(x.d==o.d&&x.p==o.p));add('tt',o)}
+function editTT(id){
+  const x=D.tt.find(v=>v.id===id); if(!x)return;
+  ttEditId=id; $('#d').value=String(x.d); $('#p').value=x.p; $('#s').value=x.s; $('#rm').value=x.r||'';
+  const b=$('#v button[onclick="addTT()"]'); if(b)b.textContent='Lưu thay đổi'; $('#s').focus();
+}
+function addTT(){
+  const o={d:+$('#d').value,p:+$('#p').value,s:$('#s').value.trim(),r:$('#rm').value.trim()};
+  if(!o.s||!Number.isInteger(o.p)||o.p<1||o.p>10||!Number.isInteger(o.d)||o.d<0||o.d>5)return toast('Chọn thứ, tiết (1–10) và nhập môn');
+  const clash=D.tt.find(x=>x.d===o.d&&x.p===o.p&&x.id!==ttEditId);
+  if(clash&&!confirm('Tiết này đã có môn '+clash.s+'. Bạn muốn thay thế?'))return;
+  D.tt=D.tt.filter(x=>!(x.d===o.d&&x.p===o.p&&x.id!==ttEditId));
+  if(ttEditId){const x=D.tt.find(x=>x.id===ttEditId);if(x)Object.assign(x,o);else D.tt.push({id:ttEditId,...o});ttEditId=null;save();go('tt');toast('Đã cập nhật thời khóa biểu');return;}
+  D.tt.push({id:uid(),...o});save();go('tt');toast('Đã lưu tiết học');
+}
 function submit(id){const h=D.hw.find(x=>x.id===id),v=$('#sb'+id).value.trim();if(!v)return toast('Nhập bài làm');if(h.sub)h.n++;h.sub=v;h.sc='';save();toast('Đã nộp');go('hw')}
 function grade(id){const h=D.hw.find(x=>x.id===id);h.sc=$('#sc'+id).value;h.cm=$('#cm'+id).value;save();go('hw')}
 function upDoc(){const f=$('#f').files[0];if(!f)return toast('Chọn tệp');if(f.size>50<<20)return toast('Tối đa 50MB');const o={g:$('#gr').value,sj:$('#sj').value||'Chung',n:f.name,z:f.size,tx:''},fin=()=>{D.docs.push({id:uid(),...o});save();go('docs')};
