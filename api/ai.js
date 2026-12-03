@@ -15,8 +15,9 @@ module.exports = async (req, res) => {
   }
   parts.push({ text: prompt });
   try {
-    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(key);
-    const upstream = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.4, maxOutputTokens: 4096 } }) });
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + encodeURIComponent(key);
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
+    const upstream = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.4, maxOutputTokens: 4096 } }) });
     const payload = await upstream.json().catch(() => ({}));
     if (!upstream.ok) return res.status(502).json({ error: 'gemini_upstream_error', detail: payload.error?.message || 'Gemini API request failed', upstream_status: upstream.status });
     const text = payload.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('\n').trim() || '';
