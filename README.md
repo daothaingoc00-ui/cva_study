@@ -6,7 +6,7 @@ Cấu trúc: `index.html` (toàn bộ giao diện + chức năng), `api/ai.js` (
 1. Tạo tài khoản tại vercel.com.
 2. Đưa thư mục này lên GitHub (hoặc dùng Vercel CLI: `npm i -g vercel` rồi `vercel --prod` trong thư mục này).
 3. Vercel > Add New > Project > chọn repo > Deploy.
-4. Settings > Environment Variables: thêm `ANTHROPIC_API_KEY` (lấy tại console.anthropic.com). Tùy chọn: `ANTHROPIC_MODEL`.
+4. Settings > Environment Variables: thêm `GEMINI_API_KEY` (tạo tại https://aistudio.google.com/app/apikey). Tùy chọn: `GEMINI_MODEL`.
 5. Deployments > Redeploy để áp dụng biến môi trường.
 6. Settings > Deployment Protection: tắt bảo vệ cho Production nếu muốn ai cũng mở được.
 7. Mở link `https://<ten-du-an>.vercel.app` bằng cửa sổ ẩn danh để kiểm tra.
@@ -16,8 +16,8 @@ Dữ liệu lưu trong trình duyệt theo từng địa chỉ web, nên không 
 Ở bản cũ: Tích hợp > Xuất dữ liệu > sao chép. Ở bản mới: đăng ký/đăng nhập > Tích hợp > dán > Nhập dữ liệu.
 
 ## Lưu ý
-- Không có `ANTHROPIC_API_KEY` thì các nút AI báo "AI chưa khả dụng", phần còn lại vẫn chạy.
-- `/api/ai` công khai nên người lạ có thể gọi và tốn tiền API của bạn: đặt giới hạn chi tiêu trong Anthropic Console và bật Vercel Firewall/rate limit.
+- Không có `GEMINI_API_KEY` thì các nút AI báo "AI chưa khả dụng", phần còn lại vẫn chạy.
+- `/api/ai` công khai nên người lạ có thể gọi và tốn tiền API của bạn: đặt giới hạn sử dụng tại Google AI Studio/Google Cloud và bật Vercel Firewall/rate limit.
 - Tài khoản và dữ liệu vẫn lưu cục bộ trong trình duyệt; muốn dùng chung cả trường cần Supabase.
 
 ## Bật đăng nhập Google qua Supabase
@@ -32,6 +32,13 @@ Dữ liệu lưu trong trình duyệt theo từng địa chỉ web, nên không 
 Lưu ý: đăng nhập Google chỉ xác thực danh tính. Người mới vào bằng Google mặc định là Học sinh; dữ liệu học tập vẫn lưu trong trình duyệt.
 
 ## Kiểm tra nhanh sau khi triển khai
-- Mở `https://<ten>.vercel.app/api/ai` : phải thấy `{"ok":true,"configured":true}`. Nếu 404: chưa đưa thư mục `api/` lên. Nếu `configured:false`: chưa đặt `ANTHROPIC_API_KEY` (đặt xong phải Redeploy).
+- Mở `https://<ten>.vercel.app/api/ai` : phải thấy `{"ok":true,"configured":true}`. Nếu 404: chưa đưa thư mục `api/` lên. Nếu `configured:false`: chưa đặt `GEMINI_API_KEY` (đặt xong phải Redeploy).
 - Khi AI lỗi, thông báo trên web sẽ nói rõ nguyên nhân. Flashcard, trắc nghiệm, mindmap, bài tập và kế hoạch vẫn tạo được từ nội dung dán vào mà không cần AI.
 - Đọc ảnh thời khóa biểu cần AI; nếu chưa có, dùng ô "Nhập nhanh bằng văn bản".
+
+ 
+## Cấu hình Google Sign-In
+- Trong config.js, thay SUPABASE_URL bằng Project URL thật dạng https://<project-ref>.supabase.co và SUPABASE_ANON_KEY bằng publishable/anon key của đúng project. Không dùng URL mẫu https://supabase.co.
+- Bật Google tại Supabase Authentication > Sign In / Providers > Google và khai báo OAuth Client ID/Secret ở Supabase.
+- Trong Supabase URL Configuration, đặt Site URL là https://cvastudy.vercel.app và thêm URL này vào Redirect URLs.
+- Đăng nhập Google không thể hoàn tất chỉ bằng sửa mã nguồn nếu chưa có cấu hình OAuth hợp lệ trong Supabase và Google Cloud.
