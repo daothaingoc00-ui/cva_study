@@ -156,7 +156,7 @@ async function googleLogin(){
   if(!CFG.SUPABASE_ANON_KEY)return toast('Thiếu Supabase publishable/anon key trong config.js');
   const client=await ensureSb(); if(!client)return toast('Không tải được Supabase. Kiểm tra mạng và cấu hình.');
   try{
-    const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});
+    const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:'https://cvastudy.vercel.app/',queryParams:{prompt:'select_account'}}});
     if(error)toast('Không thể bắt đầu đăng nhập Google: '+error.message);
   }catch(error){toast('Lỗi đăng nhập Google: '+(error.message||'Không xác định'))}
 }
@@ -196,7 +196,7 @@ function docDel(id){fdel(id);del('docs',id)}
 async function ensureSb(){if(sb)return sb;if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY)return null;if(!window.supabase){for(const u of['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js','https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js']){try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)});if(window.supabase)break}catch(e){}}}try{if(window.supabase)sb=supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY)}catch(e){}return sb}
 async function googleLogin(){if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY)return toast('Chưa điền config.js: cần SUPABASE_URL và SUPABASE_ANON_KEY');if(!await ensureSb())return toast('Không tải được thư viện Supabase, kiểm tra mạng và URL/khóa trong config.js');
 try{const r=await fetch(CFG.SUPABASE_URL.replace(/\/$/,'')+'/auth/v1/settings',{headers:{apikey:CFG.SUPABASE_ANON_KEY}});if(!r.ok)return toast('Supabase từ chối khóa (anon key hoặc URL sai), mã '+r.status);const s=await r.json();if(!s.external||!s.external.google)return toast('Google chưa bật: Supabase > Authentication > Providers > Google')}catch(e){return toast('Không kết nối được Supabase, kiểm tra SUPABASE_URL')}
-const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)toast('Lỗi: '+error.message)}
+const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:'https://cvastudy.vercel.app/'}});if(error)toast('Lỗi: '+error.message)}
 async function sbSession(){const q=new URLSearchParams(location.search+'&'+location.hash.slice(1)),er=q.get('error_description');if(er){authView('login');toast('Đăng nhập Google lỗi: '+er.replace(/\+/g,' '))}if(!await ensureSb())return;try{const {data}=await sb.auth.getSession(),u=data&&data.session&&data.session.user;if(!u)return;const e=(u.email||'').toLowerCase(),a=D.accts.find(x=>x.e===e),m=u.user_metadata||{};D.user={name:a?a.n:(m.full_name||m.name||e),email:e,role:a?a.r:'student'};D.role=D.user.role;D.name=D.user.name;save();history.replaceState(null,'',location.pathname);go('dash')}catch(e){}}
 go('dash');sbSession();
 </script></body></html>
