@@ -32,7 +32,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid 
 const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,8),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const init=()=>({role:'student',lang:'vi',name:'',tt:[],tests:[],hw:[],docs:[],decks:[],hist:[],map:'Chủ đề chính\n  Ý 1\n    Chi tiết A\n    Chi tiết B\n  Ý 2\n  Ý 3',plan:[],aiOut:''});
 let D;try{D=JSON.parse(localStorage.getItem('cva'))||init()}catch(e){D=init()}
-D.accts=D.accts||[];D.ttImg=D.ttImg||'';D.user=D.user||null;
+D.accts=D.accts||[];D.ttImg=D.ttImg||'';D.user=D.user||null;D.qz=D.qz||[];D.tchat=D.tchat||'';
 const save=()=>{try{localStorage.setItem('cva',JSON.stringify(D))}catch(e){toast('Bộ nhớ trình duyệt đầy')}};
 const toast=m=>{const t=$('#toast');if(window.aiE&&/AI chưa khả dụng|Không đọc được ảnh/.test(m))m+=' ('+window.aiE+')';t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200)};
 const N={dash:['Tổng quan','Dashboard'],tt:['Thời khóa biểu','Timetable'],tests:['Lịch kiểm tra','Tests'],hw:['Bài tập','Homework'],docs:['Tài liệu','Documents'],ai:['Trợ lý AI','AI Assistant'],fc:['Flashcard','Flashcards'],quiz:['Trắc nghiệm','Quiz'],map:['Mindmap','Mindmap'],plan:['Kế hoạch ôn tập','Study plan'],teacher:['Giáo viên','Teacher']};
@@ -42,7 +42,7 @@ function go(v){if(!D.user){authView();return}document.body.classList.remove('out
 $('#nav').innerHTML='<h1>CVA STUDY</h1>'+Object.keys(N).filter(k=>k!=='teacher'||D.role==='teacher').map(k=>`<a class="${k===v?'on':''}" onclick="go('${k}')">${L(k)}</a>`).join('');
 $('#v').innerHTML=`<h2 style="margin-top:0;color:var(--p)">${L(v)}</h2>`+V[v]();if(v==='map')drawMap();tr($('#v'));tr($('header'))}
 const dueDays=d=>Math.ceil((new Date(d)-new Date(today()))/864e5);
-const V={
+const V={ai(){return `<div class="c"><h3>🧑‍🏫 Gia sư AI</h3><p class="mu">Hỏi bài, nhờ giải thích kiến thức, lập kế hoạch ôn tập hoặc tóm tắt nội dung học.</p><div class="r"><button class="b" onclick="tutor('plan')">Lập lịch trình ôn</button><button class="s" onclick="tutor('sum')">Tóm tắt cần ôn</button></div><div class="r"><input id="tq" placeholder="Nhập câu hỏi cho gia sư..." onkeydown="if(event.key==='Enter')tutor('ask')"><button class="s" onclick="tutor('ask')">Gửi</button></div><div id="tchat" style="white-space:pre-wrap;line-height:1.6">${D.tchat?E(D.tchat):'<span class="mu">Xin chào! Mình có thể giúp bạn học tập. Hãy nhập câu hỏi bên trên.</span>'}</div><div class="r"><button class="s" onclick="D.tchat='';save();go('ai')">Xóa cuộc trò chuyện</button></div></div>`},
 dash(){const dow=(new Date().getDay()+6)%7,td=D.tt.filter(x=>x.d==dow).sort((a,b)=>a.p-b.p),ts=D.tests.filter(x=>x.date>=today()).sort((a,b)=>a.date>b.date?1:-1).slice(0,4),hw=D.hw.filter(h=>!h.sub).slice(0,4),due=D.decks.reduce((n,k)=>n+k.cards.filter(c=>c.due<=today()).length,0);
 return `<div class="c"><h3>Xin chào!</h3><div class="r"><input id="nm" placeholder="Tên của bạn" value="${E(D.name)}"><button class="b" onclick="D.name=$('#nm').value;save();go('dash')">Lưu</button></div></div><div class="g">
 <div class="c"><h3>Hôm nay (${days[dow]||'CN'})</h3>${td.map(x=>`<div class="li"><span>Tiết ${x.p}: <b>${E(x.s)}</b></span><span class="mu">${E(x.r)}</span></div>`).join('')||'<span class="mu">Chưa có tiết học hôm nay.</span>'}</div>
@@ -137,7 +137,18 @@ async function readTT(){
 }
 async function genHW(){const t=$('#ot').value.trim();if(!t)return toast('Nhập chủ đề');toast('AI đang tạo bài...');const q=await LLM(`Tạo 5 câu luyện tập THPT về "${t}" (3 trắc nghiệm A-D, 1 điền khuyết, 1 tự luận). Không kèm đáp án. Tiếng Việt.`);if(!q)return toast('AI chưa khả dụng');D.hw.push({id:uid(),t:'Luyện tập: '+t,due:today(),re:3,sub:'',n:0,sc:'',cm:'',q,own:D.role!=='teacher'});save();go('hw')}
 async function aiMap(){const t=$('#mt').value.trim()||D.map;toast('AI đang tạo mindmap...');const r=await LLM(`Tạo mindmap học tập từ chủ đề/nội dung sau. Chỉ trả về dàn ý thụt 2 dấu cách mỗi cấp (dòng đầu là gốc), 5-7 nhánh chính, mỗi nhánh 2-4 ý con, nhãn tối đa 4 từ, thêm 1 emoji đầu mỗi nhánh chính. Không markdown.\n${t.slice(0,8000)}`);if(!r)return toast('AI chưa khả dụng');D.map=r.replace(/[`*#]/g,'').replace(/\t/g,'  ').replace(/^(\s*)[-•]\s+/gm,'$1');save();go('map')}
-async function tutor(m){const q=m==='ask'?$('#tq').value.trim():'';if(m==='ask'&&!q)return;const ctx=`Học sinh THPT. Hôm nay ${today()}. Lịch kiểm tra: ${JSON.stringify(D.tests.map(x=>[x.s,x.date,x.tp]))}. Thời khóa biểu: ${JSON.stringify(D.tt.map(x=>[days[x.d],x.p,x.s]))}. Trắc nghiệm gần đây: ${JSON.stringify(D.qz.filter(h=>h.done).slice(-6).map(h=>[h.t,h.sc]))}. Bài chưa nộp: ${JSON.stringify(D.hw.filter(h=>!h.sub).map(h=>[h.t,h.due]))}.`,ins={plan:'Lập lịch trình ôn tập theo ngày (tối đa 7 ngày tới), tránh giờ học, ưu tiên môn sắp kiểm tra và môn điểm thấp.',sum:'Tóm tắt những gì cần ôn theo từng môn sắp kiểm tra, kèm 3 mẹo học.',ask:'Trả lời câu hỏi như một gia sư: '+q}[m];$('#tchat').textContent='Gia sư đang suy nghĩ...';const r=await LLM(`Bạn là gia sư riêng thân thiện. ${ctx}\n${ins}\nTrả lời tiếng Việt, ngắn gọn, gạch đầu dòng.`);D.tchat=r||('Gia sư AI chưa phản hồi. '+(window.aiE||'Kiểm tra cấu hình Gemini trên máy chủ.'));save();go('plan')}
+async function tutor(m){
+ const input=$('#tq'),q=m==='ask'?(input?.value||'').trim():'';
+ if(m==='ask'&&!q)return toast('Bạn hãy nhập câu hỏi trước nhé');
+ const el=$('#tchat');if(el)el.textContent='Gia sư đang suy nghĩ...';
+ const ctx=`Học sinh THPT. Hôm nay ${today()}. Lịch kiểm tra: ${JSON.stringify((D.tests||[]).map(x=>[x.s,x.date,x.tp]))}. Thời khóa biểu: ${JSON.stringify((D.tt||[]).map(x=>[days[x.d],x.p,x.s]))}. Trắc nghiệm gần đây: ${JSON.stringify((D.qz||[]).filter(h=>h.done).slice(-6).map(h=>[h.t,h.sc]))}. Bài chưa nộp: ${JSON.stringify((D.hw||[]).filter(h=>!h.sub).map(h=>[h.t,h.due]))}.`;
+ const ins={plan:'Lập lịch trình ôn tập theo ngày trong tối đa 7 ngày tới. Tránh giờ học, ưu tiên môn sắp kiểm tra. Trình bày thành từng ngày và thời lượng vừa phải.',sum:'Tóm tắt những nội dung cần ôn theo từng môn sắp kiểm tra, kèm 3 phương pháp học hiệu quả.',ask:'Trả lời câu hỏi của học sinh: '+q}[m]||'Hãy hỗ trợ học sinh học tập.';
+ try{
+  const r=await LLM(`Bạn là gia sư AI cho học sinh THPT. Giải thích chính xác, dễ hiểu, thân thiện; chia bước khi cần và nêu ví dụ ngắn. Nếu thiếu dữ kiện, hãy hỏi lại thay vì tự bịa. ${ctx}\\n${ins}\\nTrả lời bằng tiếng Việt, trình bày rõ ràng.`);
+  D.tchat=r||('Gia sư tạm thời chưa trả lời được. '+(window.aiE||'Máy chủ AI chưa phản hồi.'));
+ }catch(e){D.tchat='Đã xảy ra lỗi khi gọi gia sư: '+(e.message||'Lỗi không xác định');}
+ save();go('ai');
+}
 let am='login',amsg='';
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 function authView(m){if(m)am=m;document.body.classList.add('out');const vi=D.lang==='vi',F=[['✨','AI tóm tắt và hệ thống hóa bài học'],['🗂️','Flashcard ôn tập ngắt quãng'],['📅','Lịch học, kiểm tra, bài tập'],['📁','Kho tài liệu dùng chung']];
