@@ -1,28 +1,36 @@
-// Vercel Serverless Function: proxies requests to the Anthropic API so the key stays on the server.
-module.exports = async (req, res) => {
-  if (req.method === 'GET') return res.status(200).json({ ok: true, configured: !!process.env.ANTHROPIC_API_KEY });
+export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return res.status(500).json({ error: 'missing_ANTHROPIC_API_KEY' });
+
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(500).json({ error: 'missing_GEMINI_API_KEY' });
+
   const { prompt, image } = req.body || {};
-  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 20000) return res.status(400).json({ error: 'bad_prompt' });
-  const content = [];
-  if (typeof image === 'string' && image) {
-    const m = image.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
-    if (!m || m[2].length > 6_000_000) return res.status(400).json({ error: 'bad_image' });
-    content.push({ type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } });
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 20000) {
+    return res.status(400).json({ error: 'bad_prompt' });
   }
-  content.push({ type: 'text', text: prompt });
+
+  const parts = [];
+  if (typeof image === 'string' && image) {
+    const m = image.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (!m || m[2].length > 8_000_000) return res.status(400).json({ error: 'bad_image' });
+    parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
+  }
+  parts.push({ text: prompt });
+
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    const url = `https://googleapis.com{key}`;
+    const r = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 4000, messages: [{ role: 'user', content }] }),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }] })
     });
     const j = await r.json();
-    if (!r.ok) return res.status(502).json({ error: 'upstream', detail: j.error && j.error.message });
-    res.status(200).json({ text: (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n') });
+    if (!r.ok) {
+      return res.status(502).json({ error: 'upstream', detail: j.error && j.error.message });
+    }
+    const text = j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
+    res.status(200).json({ text });
   } catch (e) {
     res.status(502).json({ error: 'fetch_failed' });
   }
-};
+}
