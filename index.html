@@ -127,7 +127,7 @@ async function readTT(){
   let a;try{a=JSON.parse(text)}catch(e){const i=text.indexOf('['),j=text.lastIndexOf(']');if(i<0||j<=i)throw e;a=JSON.parse(text.slice(i,j+1))}
   if(!Array.isArray(a))a=a.items||a.lessons||a.timetable||[];
   const day=v=>{if(typeof v==='number')return v;const z=String(v||'').toLowerCase().replace(/\s/g,'');const m=z.match(/(?:thứ|t)([2-7])/);return m?Number(m[1])-2:-1};
-  const rows=a.map(x=>({id:uid(),d:day(x.d??x.day??x.weekday),p:Number(x.p??x.period??x.lesson),s:String(x.s??x.subject??x môn??'').trim(),r:String(x.r??x.room??'').trim()}))
+  const rows=a.map(x=>({id:uid(),d:day(x.d??x.day??x.weekday),p:Number(x.p??x.period??x.lesson),s:String(x.s??x.subject??'').trim(),r:String(x.r??x.room??'').trim()}))
    .filter(x=>Number.isInteger(x.d)&&x.d>=0&&x.d<=5&&Number.isInteger(x.p)&&x.p>=1&&x.p<=10&&x.s);
   if(!rows.length)throw new Error('Không tìm thấy ô môn học nào trong ảnh. Hãy dùng ảnh rõ, chụp thẳng và đủ cả bảng.');
   const merged=[...D.tt];let added=0;
